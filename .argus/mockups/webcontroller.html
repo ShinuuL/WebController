@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebController — mockups A/B/C</title>
+<style>
+:root{--font:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;--mono:ui-monospace,"JetBrains Mono","Cascadia Code",monospace}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--font);background:#111;color:#eee;padding:16px}
+.tabs{display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tabs button{font:600 14px var(--font);padding:8px 14px;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee;cursor:pointer}
+.tabs button[aria-selected=true]{background:#eee;color:#111}
+.tabs button:focus-visible,.stage button:focus-visible{outline:3px solid #ffd400;outline-offset:2px}
+.desc{font-size:13px;color:#bbb;margin-bottom:14px}
+.label{font:600 12px var(--font);color:#999;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 6px}
+
+/* ===== tokens por tema ===== */
+.stage{--bg:#000;--surface:#0a0a0a;--line:#2a2a2a;--text:#f2f2f2;--muted:#a0a0a0;--accent:#3d9bff;--p1:#3d9bff;--p2:#ff5c7a;--p3:#3ddc84;--p4:#ffb02e;
+  --btn-bg:transparent;--btn-bd:2px solid #3a3a3a;--btn-shadow:none;--btn-press:#1a1a1a;--radius:999px;--rect:14px;--glow:none;--title-font:var(--font);--grid:none}
+.stage[data-t=B]{--bg:#fff4e0;--surface:#fff;--line:#111;--text:#111;--muted:#3a3a3a;--accent:#ff4d2e;--p1:#2e6bff;--p2:#ff4d8d;--p3:#18b85a;--p4:#ffb800;
+  --btn-bg:#fff;--btn-bd:3px solid #111;--btn-shadow:4px 4px 0 #111;--btn-press:#ffe08a;--radius:14px;--rect:10px}
+.stage[data-t=C]{--bg:#0d0221;--surface:#1a0b3d;--line:#5b2a9e;--text:#f5e9ff;--muted:#c4a8e8;--accent:#ff2ec4;--p1:#2ef2ff;--p2:#ff2ec4;--p3:#b4ff39;--p4:#ffb02e;
+  --btn-bg:rgba(46,242,255,.06);--btn-bd:2px solid #2ef2ff;--btn-shadow:0 0 10px rgba(46,242,255,.55),inset 0 0 8px rgba(46,242,255,.25);--btn-press:rgba(255,46,196,.25);--radius:999px;--rect:6px;
+  --glow:0 0 8px rgba(255,46,196,.8);--grid:linear-gradient(transparent 0 calc(100% - 1px),rgba(255,46,196,.25) 0),linear-gradient(90deg,transparent 0 calc(100% - 1px),rgba(255,46,196,.25) 0)}
+
+.wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+
+/* ===== celular (paisagem) ===== */
+.phone{width:760px;max-width:100%;aspect-ratio:2.16/1;border-radius:34px;border:10px solid #222;background:var(--bg);color:var(--text);position:relative;overflow:hidden;
+  background-image:var(--grid);background-size:32px 32px}
+.stage[data-t=C] .phone{background-image:var(--grid),radial-gradient(ellipse at 50% 120%,#3a0b6b,transparent 60%);background-size:32px 32px,100% 100%}
+.top{position:absolute;top:10px;left:0;right:0;display:flex;justify-content:space-between;padding:0 20px}
+.sh{display:flex;gap:8px}
+.b{font:700 14px var(--font);color:var(--text);background:var(--btn-bg);border:var(--btn-bd);box-shadow:var(--btn-shadow);cursor:pointer;display:grid;place-items:center}
+.b:active,.b.on{background:var(--btn-press);transform:translate(1px,1px)}
+.stage[data-t=B] .b:active,.stage[data-t=B] .b.on{box-shadow:1px 1px 0 #111;transform:translate(3px,3px)}
+.sh .b{width:88px;height:34px;border-radius:var(--rect)}
+.status{position:absolute;top:56px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font:600 12px var(--font);color:var(--muted)}
+.slot{font:800 13px var(--font);padding:3px 10px;border-radius:999px;background:var(--p2);color:#000}
+.stage[data-t=B] .slot{border:2px solid #111}
+.stage[data-t=C] .slot{box-shadow:0 0 10px var(--p2)}
+.mid{position:absolute;top:96px;left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:center}
+.mid .b{width:50px;height:26px;border-radius:999px;font-size:11px}
+.mid .g{width:46px;height:46px;border-radius:50%;font-size:12px}
+.stick{width:116px;height:116px;border-radius:50%;border:var(--btn-bd);box-shadow:var(--btn-shadow);background:var(--btn-bg);position:absolute;display:grid;place-items:center}
+.stick i{width:52px;height:52px;border-radius:50%;background:var(--surface);border:var(--btn-bd);display:block;transform:translate(14px,-10px)}
+.stage[data-t=A] .stick i{background:#1e1e1e}
+.stage[data-t=C] .stick i{box-shadow:0 0 14px var(--accent);border-color:var(--accent)}
+.ls{left:44px;top:84px}.rs{right:178px;bottom:22px}
+.dpad{position:absolute;left:176px;bottom:20px;width:110px;height:110px}
+.dpad .b{position:absolute;width:36px;height:36px;border-radius:var(--rect);font-size:12px}
+.du{left:37px;top:0}.dd{left:37px;bottom:0}.dl{left:0;top:37px}.dr{right:0;top:37px}
+.abxy{position:absolute;right:40px;top:78px;width:132px;height:132px}
+.abxy .b{position:absolute;width:48px;height:48px;border-radius:var(--radius);font-size:17px}
+.by{left:42px;top:0}.ba{left:42px;bottom:0}.bx{left:0;top:42px}.bb{right:0;top:42px}
+.stage[data-t=A] .by{color:#ffcc33;border-color:#ffcc33}.stage[data-t=A] .ba{color:#3ddc84;border-color:#3ddc84}.stage[data-t=A] .bx{color:#3d9bff;border-color:#3d9bff}.stage[data-t=A] .bb{color:#ff5c5c;border-color:#ff5c5c}
+.stage[data-t=B] .by{background:#ffd23f}.stage[data-t=B] .ba{background:#4ade80}.stage[data-t=B] .bx{background:#60a5fa}.stage[data-t=B] .bb{background:#f87171}
+.stage[data-t=C] .abxy .b{text-shadow:var(--glow)}
+
+/* ===== TV ===== */
+.tv{width:760px;max-width:100%;aspect-ratio:16/9;border:10px solid #222;border-bottom-width:22px;border-radius:12px;background:var(--bg);color:var(--text);padding:28px 36px;display:grid;grid-template-columns:auto 1fr;gap:32px;align-items:center;
+  background-image:var(--grid);background-size:40px 40px}
+.stage[data-t=C] .tv{background-image:var(--grid),radial-gradient(ellipse at 50% 120%,#3a0b6b,transparent 60%);background-size:40px 40px,100% 100%}
+.qrbox{background:#fff;padding:14px;border-radius:var(--rect);border:var(--btn-bd);box-shadow:var(--btn-shadow);text-align:center}
+.stage[data-t=A] .qrbox{border:0}
+.qrbox svg{width:190px;height:190px;display:block}
+.qrbox small{display:block;font:600 12px var(--mono);color:#111;margin-top:8px}
+.tv h1{font:800 34px var(--title-font);letter-spacing:-.01em;margin-bottom:4px}
+.stage[data-t=C] .tv h1{color:#fff;text-shadow:var(--glow);letter-spacing:.06em;text-transform:uppercase;font-style:italic}
+.tv p.sub{color:var(--muted);font-size:15px;margin-bottom:18px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.s{border:var(--btn-bd);border-radius:var(--rect);padding:12px 14px;background:var(--surface);box-shadow:var(--btn-shadow);display:flex;gap:12px;align-items:center}
+.s b{font:800 20px var(--font);width:44px;height:44px;border-radius:var(--rect);display:grid;place-items:center;color:#000}
+.s span{display:block;font-size:14px;font-weight:700}.s em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.s.off{opacity:.55;border-style:dashed}.s.off b{background:transparent!important;color:var(--muted);border:2px dashed var(--muted)}
+.foot{grid-column:1/-1;font:12px var(--mono);color:var(--muted);display:flex;justify-content:space-between}
+.stage[data-t=B] .s:not(.off) b{border:2px solid #111}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-t="A">A · Dark Mode OLED</button>
+  <button role="tab" aria-selected="false" data-t="B">B · Neubrutalism</button>
+  <button role="tab" aria-selected="false" data-t="C">C · Retro-Futurism</button>
+</div>
+<p class="desc" id="desc"></p>
+
+<div class="stage" data-t="A" id="stage">
+  <div class="label">Celular — controle (jogador 2, deitado)</div>
+  <div class="phone" aria-label="Controle no celular">
+    <div class="top">
+      <div class="sh"><button class="b">LT</button><button class="b">LB</button></div>
+      <div class="sh"><button class="b">RB</button><button class="b">RT</button></div>
+    </div>
+    <div class="status"><span class="slot">P2</span> Conectado · 9 ms</div>
+    <div class="mid"><button class="b">Select</button><button class="b g">Guide</button><button class="b">Start</button></div>
+    <div class="stick ls" aria-label="Analógico esquerdo"><i></i></div>
+    <div class="dpad"><button class="b du">▲</button><button class="b dl">◀</button><button class="b dr">▶</button><button class="b dd">▼</button></div>
+    <div class="stick rs" aria-label="Analógico direito"><i style="transform:none"></i></div>
+    <div class="abxy"><button class="b by">Y</button><button class="b bx">X</button><button class="b bb">B</button><button class="b ba on">A</button></div>
+  </div>
+
+  <div class="label">TV — janela de pareamento</div>
+  <div class="tv">
+    <div class="qrbox"><svg id="qr" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-label="QR code de pareamento"></svg><small>192.168.1.10:7420</small></div>
+    <div>
+      <h1>WebController</h1>
+      <p class="sub">Aponte a câmera do celular para o QR e escolha um lugar.</p>
+      <div class="slots">
+        <div class="s"><b style="background:var(--p1)">P1</b><div><span>Pixel 7</span><em>Conectado · 7 ms</em></div></div>
+        <div class="s"><b style="background:var(--p2)">P2</b><div><span>Galaxy A54</span><em>Conectado · 9 ms</em></div></div>
+        <div class="s off"><b>P3</b><div><span>Livre</span><em>Aguardando celular</em></div></div>
+        <div class="s off"><b>P4</b><div><span>Livre</span><em>Aguardando celular</em></div></div>
+      </div>
+    </div>
+    <div class="foot"><span>2 controles virtuais (Xbox 360 · uinput)</span><span>Esc fecha · os controles continuam ativos</span></div>
+  </div>
+</div>
+
+<script>
+const D={A:"Preto puro e contornos finos, com uma cor por botão e por jogador. Não ofusca na sala escura e gasta pouca bateria em tela OLED.",
+B:"Fundo creme, borda preta grossa e sombra dura que 'afunda' ao apertar. Os rótulos ficam muito legíveis da TV, mas a tela clara cansa no escuro.",
+C:"Neon ciano e magenta sobre roxo com grade synthwave. Tem mais cara de jogo, e o brilho custa renderização e atenção ao contraste."};
+const st=document.getElementById('stage'),de=document.getElementById('desc');
+function set(t){st.dataset.t=t;de.textContent=D[t];document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t))}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>set(b.dataset.t));set('A');
+// QR ilustrativo (não codifica nada)
+const q=document.getElementById('qr');let s='<rect width="25" height="25" fill="#fff"/>';let r=7;
+const fin=(x,y)=>{s+=`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`};
+for(let y=0;y<25;y++)for(let x=0;x<25;x++){if((x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16))continue;r=(r*1103515245+12345)&0x7fffffff;if(r%5<2)s+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+fin(0,0);fin(18,0);fin(0,18);q.innerHTML=s;
+</script>
+</body>
+</html>

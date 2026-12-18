@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>WebController</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #121212;
+    --border: #1f2937;
+    --border-hover: #374151;
+    --text: #9ca3af;
+    --title: #ffffff;
+    --p1: #0080ff;
+    --p2: #39ff14;
+    --p3: #ffd700;
+    --p4: #bf00ff;
+    --accent: var(--p1);
+    --a: #39ff14;
+    --b: #ff5c5c;
+    --x: #0080ff;
+    --y: #ffd700;
+    --stick: clamp(6.2rem, 26vh, 9rem);
+    --face: clamp(2.6rem, 11vh, 3.8rem);
+    --dpad: clamp(2.4rem, 10vh, 3.4rem);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+    overscroll-behavior: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  button {
+    background: transparent;
+    color: var(--title);
+    border: 2px solid var(--border);
+    border-radius: 0.75rem;
+    font: 700 1rem/1 system-ui, sans-serif;
+    padding: 0;
+    touch-action: none;
+    transition: border-color 80ms linear, color 80ms linear, background 80ms linear;
+  }
+  button.pressed {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  button:focus-visible { outline: 2px solid var(--title); outline-offset: 3px; }
+
+  #hud {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.4rem 0.8rem;
+    font: 600 0.72rem/1 ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  #slot { color: var(--accent); font-size: 0.9rem; }
+  #status { color: var(--text); overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
+  #latency { color: var(--title); }
+  #edit-toggle {
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+  #edit-toggle.pressed, body.editing #edit-toggle { border-color: var(--accent); color: var(--accent); }
+
+  #pad {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 0.4rem 0.8rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  .item {
+    position: absolute;
+    left: calc(var(--pos-x, 50) * 1%);
+    top: calc(var(--pos-y, 50) * 1%);
+    transform: translate(-50%, -50%) scale(var(--scale, 1));
+    transform-origin: center;
+  }
+
+  .triggers {
+    display: flex;
+    gap: 0.4rem;
+    align-items: stretch;
+    width: clamp(10rem, 26vw, 16rem);
+    height: clamp(2.6rem, 12vh, 3.6rem);
+  }
+  .shoulder { flex: 0 0 38%; font-size: 0.85rem; }
+  .trigger {
+    flex: 1;
+    position: relative;
+    border: 2px solid var(--border);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 0.35rem;
+    font: 700 0.8rem/1 ui-monospace, monospace;
+    color: var(--text);
+    touch-action: none;
+  }
+  .trigger .fill {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 0;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    border-top: 2px solid var(--accent);
+    pointer-events: none;
+  }
+  .trigger span { position: relative; }
+  .trigger.pressed { color: var(--accent); }
+
+  .stick-wrap { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+  .stick {
+    width: var(--stick);
+    height: var(--stick);
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: radial-gradient(circle at 50% 50%, var(--surface) 0 55%, transparent 56%);
+    position: relative;
+    touch-action: none;
+  }
+  .stick .knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 42%;
+    height: 42%;
+    margin: -21% 0 0 -21%;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    will-change: transform;
+  }
+  .stick.active { border-color: var(--border-hover); }
+  .stick.active .knob { border-color: var(--accent); }
+  .stick-click {
+    font: 700 0.62rem/1 ui-monospace, monospace;
+    letter-spacing: 0.1em;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    color: var(--text);
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, var(--dpad));
+    grid-template-rows: repeat(3, var(--dpad));
+    gap: 0.25rem;
+  }
+  .dpad button { border-radius: 0.6rem; font-size: 1.1rem; }
+  .dpad .up { grid-area: 1 / 2; }
+  .dpad .left { grid-area: 2 / 1; }
+  .dpad .right { grid-area: 2 / 3; }
+  .dpad .down { grid-area: 3 / 2; }
+
+  .face {
+    display: grid;
+    grid-template-columns: repeat(3, var(--face));
+    grid-template-rows: repeat(3, var(--face));
+    gap: 0.3rem;
+    place-items: stretch;
+  }
+  .face button {
+    border-radius: 50%;
+    font-size: 1.15rem;
+    transition: transform 90ms ease, border-color 80ms linear, color 80ms linear, background 80ms linear, box-shadow 90ms ease;
+  }
+  .face .y { grid-area: 1 / 2; }
+  .face .x { grid-area: 2 / 1; }
+  .face .b { grid-area: 2 / 3; }
+  .face .a { grid-area: 3 / 2; }
+  .face .y, .face .y.pressed { border-color: var(--y); color: var(--y); }
+  .face .x, .face .x.pressed { border-color: var(--x); color: var(--x); }
+  .face .b, .face .b.pressed { border-color: var(--b); color: var(--b); }
+  .face .a, .face .a.pressed { border-color: var(--a); color: var(--a); }
+  .face .y.pressed { background: color-mix(in srgb, var(--y) 18%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--y) 45%, transparent); }
+  .face .x.pressed { background: color-mix(in srgb, var(--x) 18%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--x) 45%, transparent); }
+  .face .b.pressed { background: color-mix(in srgb, var(--b) 18%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--b) 45%, transparent); }
+  .face .a.pressed { background: color-mix(in srgb, var(--a) 18%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--a) 45%, transparent); }
+  .face button.pressed { transform: scale(0.88); }
+
+  .system { display: flex; gap: 0.5rem; }
+  .system button {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 50%;
+    font-size: 0.95rem;
+  }
+
+  body.editing #pad {
+    margin-bottom: 4.2rem;
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  body.editing .item {
+    outline: 2px dashed var(--border-hover);
+    outline-offset: 6px;
+    border-radius: 0.9rem;
+    cursor: grab;
+  }
+  body.editing .item.selected { outline-color: var(--accent); }
+  body.editing .item > * { pointer-events: none; }
+
+  #edit-bar {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.6rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    font: 600 0.72rem/1 ui-monospace, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  #edit-bar.open { display: flex; }
+  #edit-name { color: var(--title); min-width: 6.5rem; }
+  #edit-scale { flex: 1; accent-color: var(--accent); }
+  #edit-bar button {
+    font: 700 0.68rem/1 ui-monospace, monospace;
+    text-transform: uppercase;
+    padding: 0.55rem 0.7rem;
+    border-radius: 999px;
+    color: var(--text);
+  }
+  #edit-done { border-color: var(--accent); color: var(--accent); }
+
+  #rotate-hint {
+    display: none;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    color: var(--title);
+    font: 600 0.9rem/1.2 ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+    z-index: 10;
+  }
+  @media (orientation: portrait) {
+    #rotate-hint { display: flex; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button, .trigger, .stick .knob { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header id="hud">
+  <span id="slot">--</span>
+  <span id="status">conectando…</span>
+  <span id="latency">-- ms</span>
+  <button id="edit-toggle" title="Editar layout" aria-label="Editar layout">⚙</button>
+</header>
+
+<div id="pad">
+  <div class="item triggers" data-item="trigger-left">
+    <div class="trigger" data-abs="ABS_Z"><i class="fill"></i><span>LT</span></div>
+    <button class="shoulder" data-key="BTN_TL">LB</button>
+  </div>
+  <div class="item triggers" data-item="trigger-right">
+    <button class="shoulder" data-key="BTN_TR">RB</button>
+    <div class="trigger" data-abs="ABS_RZ"><i class="fill"></i><span>RT</span></div>
+  </div>
+
+  <div class="item stick-wrap" data-item="stick-left">
+    <div class="stick" data-stick="left"><div class="knob"></div></div>
+    <button class="stick-click" data-key="BTN_THUMBL">L3</button>
+  </div>
+
+  <div class="item dpad" data-item="dpad">
+    <button class="up" data-hat="ABS_HAT0Y" data-value="-1">▲</button>
+    <button class="left" data-hat="ABS_HAT0X" data-value="-1">◀</button>
+    <button class="right" data-hat="ABS_HAT0X" data-value="1">▶</button>
+    <button class="down" data-hat="ABS_HAT0Y" data-value="1">▼</button>
+  </div>
+
+  <div class="item system" data-item="system">
+    <button data-key="BTN_SELECT">⧉</button>
+    <button data-key="BTN_MODE">⌂</button>
+    <button data-key="BTN_START">☰</button>
+  </div>
+
+  <div class="item face" data-item="face">
+    <button class="y" data-key="BTN_NORTH">Y</button>
+    <button class="x" data-key="BTN_WEST">X</button>
+    <button class="b" data-key="BTN_EAST">B</button>
+    <button class="a" data-key="BTN_SOUTH">A</button>
+  </div>
+
+  <div class="item stick-wrap" data-item="stick-right">
+    <div class="stick" data-stick="right"><div class="knob"></div></div>
+    <button class="stick-click" data-key="BTN_THUMBR">R3</button>
+  </div>
+</div>
+
+<div id="edit-bar">
+  <strong id="edit-name">toque num controle</strong>
+  <input id="edit-scale" type="range" min="0.5" max="2" step="0.05" value="1" aria-label="Tamanho">
+  <button id="edit-reset-item">restaurar</button>
+  <button id="edit-reset-all">tudo</button>
+  <button id="edit-done">pronto</button>
+</div>
+
+<div id="rotate-hint">↻ deite o celular</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const token = params.get('t') ?? '';
+  const client = (() => {
+    let id = localStorage.getItem('webcontroller-client');
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem('webcontroller-client', id);
+    }
+    return id;
+  })();
+
+  const slotEl = document.getElementById('slot');
+  const statusEl = document.getElementById('status');
+  const latencyEl = document.getElementById('latency');
+
+  let ws;
+  let pingTimer;
+
+  function connect() {
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${scheme}://${location.host}/ws?t=${encodeURIComponent(token)}`);
+
+    ws.onopen = () => {
+      send({ type: 'join', client });
+      clearInterval(pingTimer);
+      pingTimer = setInterval(ping, 2000);
+      ping();
+    };
+
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      if (message.type === 'joined') {
+        slotEl.textContent = `P${message.slot}`;
+        document.documentElement.style.setProperty('--accent', `var(--p${message.slot})`);
+        statusEl.textContent = 'conectado';
+      } else if (message.type === 'full') {
+        statusEl.textContent = 'os 4 lugares estão ocupados';
+      } else if (message.type === 'error') {
+        statusEl.textContent = message.message;
+      } else if (message.type === 'pong') {
+        latencyEl.textContent = `${Date.now() - message.t} ms`;
+      }
+    };
+
+    ws.onclose = () => {
+      clearInterval(pingTimer);
+      statusEl.textContent = 'sem conexão; tentando de novo…';
+      resetUi();
+      setTimeout(connect, 1000);
+    };
+  }
+
+  function send(message) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(message));
+    }
+  }
+
+  function ping() {
+    send({ type: 'ping', t: Date.now() });
+  }
+
+  function input(kind, code, value) {
+    send({ type: 'input', kind, code, value });
+  }
+
+  function buzz() {
+    navigator.vibrate?.(8);
+  }
+
+  // ---------- layout editável ----------
+
+  const DEFAULT_LAYOUT = {
+    'trigger-left': { x: 13, y: 9, scale: 1 },
+    'trigger-right': { x: 87, y: 9, scale: 1 },
+    'stick-left': { x: 9, y: 71, scale: 1 },
+    'dpad': { x: 29, y: 73, scale: 1 },
+    'system': { x: 50, y: 92, scale: 1 },
+    'face': { x: 71, y: 73, scale: 1 },
+    'stick-right': { x: 91, y: 71, scale: 1 },
+  };
+  const LAYOUT_KEY = 'webcontroller-layout';
+
+  function loadLayout() {
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}');
+    } catch {}
+    const layout = {};
+    for (const [id, entry] of Object.entries(DEFAULT_LAYOUT)) {
+      layout[id] = { ...entry, ...(saved[id] ?? {}) };
+    }
+    return layout;
+  }
+
+  let layout = loadLayout();
+  const items = [...document.querySelectorAll('.item')];
+  const padEl = document.getElementById('pad');
+  const editBar = document.getElementById('edit-bar');
+  const editName = document.getElementById('edit-name');
+  const editScale = document.getElementById('edit-scale');
+  const editToggle = document.getElementById('edit-toggle');
+
+  let editing = false;
+  let selectedItem = null;
+  let drag = null;
+
+  function applyItem(item) {
+    const entry = layout[item.dataset.item];
+    item.style.setProperty('--pos-x', entry.x);
+    item.style.setProperty('--pos-y', entry.y);
+    item.style.setProperty('--scale', entry.scale);
+  }
+
+  function saveLayout() {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  for (const item of items) {
+    applyItem(item);
+
+    item.addEventListener('pointerdown', (event) => {
+      if (!editing) return;
+      event.preventDefault();
+      selectItem(item);
+      drag = { item, pointerId: event.pointerId, rect: padEl.getBoundingClientRect() };
+      item.setPointerCapture(event.pointerId);
+    });
+
+    item.addEventListener('pointermove', (event) => {
+      if (!drag || drag.item !== item || event.pointerId !== drag.pointerId) return;
+      const x = clamp(((event.clientX - drag.rect.left) / drag.rect.width) * 100, 3, 97);
+      const y = clamp(((event.clientY - drag.rect.top) / drag.rect.height) * 100, 3, 97);
+      const entry = layout[item.dataset.item];
+      entry.x = Math.round(x * 10) / 10;
+      entry.y = Math.round(y * 10) / 10;
+      applyItem(item);
+    });
+
+    const endDrag = (event) => {
+      if (!drag || drag.item !== item || event.pointerId !== drag.pointerId) return;
+      drag = null;
+      saveLayout();
+    };
+    item.addEventListener('pointerup', endDrag);
+    item.addEventListener('pointercancel', endDrag);
+  }
+
+  function selectItem(item) {
+    selectedItem?.classList.remove('selected');
+    selectedItem = item;
+    item.classList.add('selected');
+    editName.textContent = item.dataset.item;
+    editScale.value = layout[item.dataset.item].scale;
+  }
+
+  function setEditing(value) {
+    editing = value;
+    document.body.classList.toggle('editing', value);
+    editBar.classList.toggle('open', value);
+    editToggle.classList.toggle('pressed', value);
+    if (value) {
+      releaseAllInputs();
+      resetUi();
+    } else {
+      selectedItem?.classList.remove('selected');
+      selectedItem = null;
+    }
+  }
+
+  editToggle.addEventListener('click', () => setEditing(!editing));
+  document.getElementById('edit-done').addEventListener('click', () => setEditing(false));
+
+  editScale.addEventListener('input', () => {
+    if (!selectedItem) return;
+    layout[selectedItem.dataset.item].scale = Number(editScale.value);
+    applyItem(selectedItem);
+  });
+  editScale.addEventListener('change', saveLayout);
+
+  document.getElementById('edit-reset-item').addEventListener('click', () => {
+    if (!selectedItem) return;
+    layout[selectedItem.dataset.item] = { ...DEFAULT_LAYOUT[selectedItem.dataset.item] };
+    applyItem(selectedItem);
+    editScale.value = layout[selectedItem.dataset.item].scale;
+    saveLayout();
+  });
+
+  document.getElementById('edit-reset-all').addEventListener('click', () => {
+    layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+    for (const item of items) applyItem(item);
+    if (selectedItem) editScale.value = layout[selectedItem.dataset.item].scale;
+    saveLayout();
+  });
+
+  // ---------- controles ----------
+
+  function bindButton(element, down, up) {
+    let pointer = null;
+    element.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (editing || pointer !== null) return;
+      pointer = event.pointerId;
+      element.setPointerCapture(pointer);
+      element.classList.add('pressed');
+      buzz();
+      down();
+    });
+    const release = (event) => {
+      if (event.pointerId !== pointer) return;
+      pointer = null;
+      element.classList.remove('pressed');
+      up();
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      element.addEventListener(type, release);
+    }
+  }
+
+  for (const button of document.querySelectorAll('[data-key]')) {
+    const code = button.dataset.key;
+    bindButton(button, () => input('key', code, 1), () => input('key', code, 0));
+  }
+
+  for (const hat of document.querySelectorAll('[data-hat]')) {
+    const axis = hat.dataset.hat;
+    const value = Number(hat.dataset.value);
+    bindButton(hat, () => input('abs', axis, value), () => input('abs', axis, 0));
+  }
+
+  for (const trigger of document.querySelectorAll('.trigger')) {
+    const fill = trigger.querySelector('.fill');
+    let pointer = null;
+    const update = (event) => {
+      const rect = trigger.getBoundingClientRect();
+      const ratio = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+      fill.style.height = `${ratio * 100}%`;
+      trigger.classList.toggle('pressed', ratio > 0);
+      input('abs', trigger.dataset.abs, Math.round(ratio * 255));
+    };
+    const release = () => {
+      pointer = null;
+      fill.style.height = '0';
+      trigger.classList.remove('pressed');
+      input('abs', trigger.dataset.abs, 0);
+    };
+    trigger.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (editing) return;
+      pointer = event.pointerId;
+      trigger.setPointerCapture(pointer);
+      update(event);
+    });
+    trigger.addEventListener('pointermove', (event) => {
+      if (event.pointerId === pointer) update(event);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      trigger.addEventListener(type, (event) => {
+        if (event.pointerId === pointer) release();
+      });
+    }
+  }
+
+  for (const stick of document.querySelectorAll('[data-stick]')) {
+    const knob = stick.querySelector('.knob');
+    const [xCode, yCode] = stick.dataset.stick === 'left' ? ['ABS_X', 'ABS_Y'] : ['ABS_RX', 'ABS_RY'];
+    let pointer = null;
+    const update = (event) => {
+      const rect = stick.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const radius = rect.width / 2 - 6;
+      let dx = event.clientX - cx;
+      let dy = event.clientY - cy;
+      const length = Math.hypot(dx, dy);
+      if (length > radius) {
+        dx *= radius / length;
+        dy *= radius / length;
+      }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const nx = Math.round((dx / radius) * 32767);
+      const ny = Math.round((dy / radius) * 32767);
+      input('abs', xCode, Math.abs(nx) < 1200 ? 0 : nx);
+      input('abs', yCode, Math.abs(ny) < 1200 ? 0 : ny);
+    };
+    const release = () => {
+      pointer = null;
+      knob.style.transform = '';
+      stick.classList.remove('active');
+      input('abs', xCode, 0);
+      input('abs', yCode, 0);
+    };
+    stick.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (editing) return;
+      pointer = event.pointerId;
+      stick.setPointerCapture(pointer);
+      stick.classList.add('active');
+      update(event);
+    });
+    stick.addEventListener('pointermove', (event) => {
+      if (event.pointerId === pointer) update(event);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      stick.addEventListener(type, (event) => {
+        if (event.pointerId === pointer) release();
+      });
+    }
+  }
+
+  function releaseAllInputs() {
+    for (const element of document.querySelectorAll('[data-key]')) {
+      input('key', element.dataset.key, 0);
+    }
+    for (const element of document.querySelectorAll('.trigger')) {
+      input('abs', element.dataset.abs, 0);
+    }
+    for (const element of document.querySelectorAll('[data-hat]')) {
+      input('abs', element.dataset.hat, 0);
+    }
+    for (const element of document.querySelectorAll('[data-stick]')) {
+      const [x, y] = element.dataset.stick === 'left' ? ['ABS_X', 'ABS_Y'] : ['ABS_RX', 'ABS_RY'];
+      input('abs', x, 0);
+      input('abs', y, 0);
+    }
+  }
+
+  function resetUi() {
+    for (const element of document.querySelectorAll('.pressed')) {
+      element.classList.remove('pressed');
+    }
+    for (const stick of document.querySelectorAll('.stick')) {
+      stick.classList.remove('active');
+      stick.querySelector('.knob').style.transform = '';
+    }
+    for (const fill of document.querySelectorAll('.trigger .fill')) {
+      fill.style.height = '0';
+    }
+  }
+
+  async function keepAwake() {
+    try { await navigator.wakeLock?.request('screen'); } catch {}
+    try { await document.documentElement.requestFullscreen?.(); } catch {}
+    try { await screen.orientation?.lock?.('landscape'); } catch {}
+  }
+  document.addEventListener('pointerdown', keepAwake, { once: true });
+  document.addEventListener('contextmenu', (event) => event.preventDefault());
+
+  connect();
+</script>
+</body>
+</html>
